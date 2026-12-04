@@ -16,8 +16,8 @@ Role Variables
 - firewall_do_config - creates files with rules and applies them
 - firewall_open_ssh_ports - predefined rules for accepting ssh only from networks of MUNI,CESNET,ZCU 
 - firewall_open_tcp_ports - empty set, define as in the example below 
-- firewall_known_ranges - known ranges for the Czech academic network
 - firewall_docker_rules - empty set, one rule per port can be defined for restricting access to Docker containers
+- firewall_manage_docker_rules - boolean flag, default is true if firewall_docker_rules is not empty, false otherwise
 - firewall_additional_iptables_rules - additional iptables rules in the iptables-save format. Add a flush rule if modifying chains other than INPUT and DOCKER-USER.
 - firewall_additional_ip6tables_rules - ip6tables version of firewall_additional_iptables_rules
 
@@ -30,49 +30,23 @@ Example Playbook
       vars:
         firewall_open_ssh_ports:
           - { port: "ssh", ipv4: "147.251.0.0/16", comment: "accept ssh from MUNI" }
-          - { port: "ssh", ipv4: "147.228.0.0/16", comment: "accept ssh from ZCU" }
-          - { port: "ssh", ipv4: "147.231.0.0/16", comment: "accept ssh from CAS" }
-          - { port: "ssh", ipv4: "160.217.0.0/16", comment: "accept ssh from JCU" }
-          - { port: "ssh", ipv4: "78.128.208.0/20", comment: "accept ssh from CESNET" }
-          - { port: "ssh", ipv4: "195.113.0.0/16", comment: "accept ssh from CESNET" }
-          - { port: "ssh", ipv6: "2001:718::/32", comment: "accept ssh from CESNET provider" } 
+          - { port: "ssh", ipv6: "2001:718:801::/48", comment: "accept ssh from MUNI" } 
         firewall_open_tcp_ports:
           - { port: 25, ipv4: "147.251.0.0/16", comment: "accept SMTP from MUNI" }
           - { port: 80, comment: "accept http" }
           - { port: 443, comment: "accept https" }
           - { port: 636, comment: "accept ldaps" }
-          - { port: 5432, ipv6: "2001:718::/32", comment: "accept postgres from CESNET" }
-          - { port: 5432, ipv6: "147.251.0.0/16", comment: "accept postgres from MUNI" }
-          - { port: 9000, ipv6: "2001:718:801::/48", comment: "accept portainer from MUNI" }
         firewall_docker_rules:
-          - port: 9000
-            only:
-              - { ipv4: "147.251.0.0/16", comment: "portainer from MUNI"}
-              - { ipv4: "78.128.246.160/32", comment: "portainer from CESNET eduVPN" }
-              - { ipv4: "78.128.247.175/32", comment: "portainer from CESNET eduVPN" }
           - port: 443
             only:
               - { ipv4: "147.251.0.0/16", comment: "https only from MUNI" }
+              - { ipv6: "2001:718:801::/48", comment: "https only from MUNI" }
         firewall_additional_iptables_rules:
           - "-F OUTPUT"
           - "-A OUTPUT -d example.com -m comment --comment example.com -j REJECT"
         firewall_additional_ip6tables_rules:
           - "-F OUTPUT"
           - "-A OUTPUT -d example.com -m comment --comment example.com -j REJECT" 
-```
-For more complex setups, you can use filters, e.g. to open ports 80 and 443 to known IP ranges only:
-```yaml
-- hosts: all
-  vars:
-    my_ranges:
-      - { ipv4: "147.251.0.0/16", comment: "allow from MUNI" }
-      - { ipv6: "2001:718:801::/48", comment: "allow from MUNI" }
-      - { ipv4: "147.32.0.0/16", comment: "allow from CVUT" }
-      - { ipv4: "147.228.0.0/16", comment: "allow from ZCU" }
-    firewall_open_tcp_ports: "{{ (my_ranges|map('combine',{'port':'http'})|list) + (my_ranges|map('combine',{'port':'https'})|list) }}"
-  roles:
-    - role: cesnet.firewall
-
 ```
 
 Docker compatibility
@@ -83,22 +57,15 @@ see [Docker and iptables](https://docs.docker.com/network/iptables/).
 
 You can put rules into the chain DOCKER-USER for rejecting packets before they reach the chain DOCKER.
 
-Docker manipulates only IPv4 iptables. Ports exported from containers do listen on all IPv6 addresses, so
-rules from the INPUT chain do apply to IPv6 packets. Thus you have to explicitly allow a port exported
-from a container to be available over IPv6.
-
-In short, if you want to restrict access to a port 9000 exported from a container in both IPv4 and IPv6,
+If you want to restrict access to a port 443 exported from a container in both IPv4 and IPv6,
 do it like this:
 ```yaml
     - role: cesnet.firewall
       vars:
-        firewall_open_tcp_ports:
-          - { port: 9000, ipv6: "2001:718:801::/48", comment: "accept 9000 only from MUNI over IPv6" }
-          - { port: 9000, ipv6: "2001:718:1:13::/64", comment: "accept 9000 only from CESNET VPN over IPv6" } 
+        firewall_manage_docker_rules: true
         firewall_docker_rules:
-          - port: 9000
+          - port: 443
             only:
-              - { ipv4: "147.251.0.0/16", comment: "portainer from MUNI"}
-              - { ipv4: "78.128.246.160/32", comment: "portainer from CESNET eduVPN" }
-              - { ipv4: "78.128.247.175/32", comment: "portainer from CESNET eduVPN" }
+              - { ipv4: "147.251.0.0/16", comment: "HTTPS from MUNI"}
+              - { ipv6: "2001:718:801::/48", comment: "HTTPS from MUNI"}
 ```

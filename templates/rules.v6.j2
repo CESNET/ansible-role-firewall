@@ -3,12 +3,12 @@
 :INPUT ACCEPT [0:0]
 :FORWARD DROP [0:0]
 :OUTPUT ACCEPT [0:0]
-{% if firewall_docker_rules %}
+{% if firewall_manage_docker_rules %}
 :DOCKER-USER - [0:0]
 {% endif %}
 # flush chains
 -F INPUT
-{% if firewall_docker_rules %}
+{% if firewall_manage_docker_rules %}
 -F DOCKER-USER
 # docker rules
 {% if ansible_facts['default_ipv6'] %}

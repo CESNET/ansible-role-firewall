@@ -2,15 +2,10 @@
 firewall_do_install: yes
 firewall_do_config: yes
 
-# firewall defaults
+# firewall defaults, set for all in group_vars/all/ or for individual machines in host_vars/
 firewall_open_ssh_ports:
-  - { port: "ssh", ipv4: "147.251.0.0/16", comment: "accept ssh from MUNI" }
-  - { port: "ssh", ipv4: "100.67.76.0/22", comment: "accept ssh from MUNI eduVPN ICS" }
-  - { port: "ssh", ipv6: "2001:718:801:900:24c::/78", comment: "accept ssh from MUNI eduVPN ICS IPv6" }
-  - { port: "ssh", ipv4: "78.128.128.0/17", comment: "accept ssh from CESNET" }
   - { port: "ssh", ipv4: "195.113.0.0/16", comment: "accept ssh from CESNET" }
-  - { port: "ssh", ipv4: "195.178.64.0/19", comment: "accept ssh from CESNET" }
-  - { port: "ssh", ipv6: "2001:718::/32", comment: "accept ssh from CESNET provider" }
+  - { port: "ssh", ipv6: "2001:718::/32", comment: "accept ssh from CESNET" }
 
 firewall_open_tcp_ports: []
 firewall_open_udp_ports: []
@@ -18,42 +13,14 @@ firewall_open_udp_ports: []
 # special rules for dropping packets before Docker gets them in the FORWARD chain
 # e.g.
 #     firewall_docker_rules:
-#      - port: 9000
-#        only:
-#          - { ipv4: "147.251.0.0/16", comment: "portainer from MUNI"}
-#          - { ipv4: "195.113.222.0/24", comment: "portainer from CESNET VPN"}
 #      - port: 443
 #        only:
 #          - { ipv4: "147.251.0.0/16", comment: "https only from MUNI" }
+#          - { ipv6: "2001:718:801::/48", comment: "HTTPS from MUNI"}
 firewall_docker_rules: []
+firewall_manage_docker_rules: "{{ firewall_docker_rules| length > 0 }}"
 
 # Lines added before final INPUT REJECT to /etc/iptables/rules.v4 and rules.v6
 # If chain != INPUT and != DOCKER-USER --- explicitly flush it by defining a rule -F CHAIN_NAME
 firewall_additional_iptables_rules: []
 firewall_additional_ip6tables_rules: []
-
-# CESNET IP ranges: https://apps.db.ripe.net/db-web-ui/query?searchtext=-r%20-i%20origin%20AS2852&source=RIPE&bflag=true#resultsSection
-# MUNI eduVPN ranges https://kb.net.muni.cz/s/segmentace-site/doc/segmentace-vpn-rozsahu-645WQT3oz7
-# use like this:
-#  "{{ ( firewall_known_ranges | map('combine',{ 'port': '5432' }) | list) + ( firewall_known_ranges | map('combine',{ 'port': '3306' }) | list) }}"
-firewall_known_ranges:
-  - { ipv4: "147.251.0.0/16", comment: "MUNI IPv4" }
-  - { ipv4: "100.66.0.0/15", comment: "MUNI IPv4 shared address space for employees" }
-  - { ipv6: "2001:718:801::/48", comment: "MUNI IPv6" }
-  - { ipv4: "100.67.76.0/22", comment: "MUNI eduVPN ICS IPv4" }
-  - { ipv6: "2001:718:801:900:24c::/78", comment: "MUNI eduVPN ICS IPv6" }
-  - { ipv4: "147.32.0.0/16", comment: "CVUT" }
-  - { ipv4: "147.228.0.0/16", comment: "ZCU" }
-  - { ipv4: "147.230.0.0/16", comment: "TUL" }
-  - { ipv4: "147.231.0.0/16", comment: "CAS" }
-  - { ipv4: "160.217.0.0/16", comment: "JCU" }
-  - { ipv4: "78.128.128.0/17", comment: "CESNET" }
-  - { ipv4: "195.113.0.0/16", comment: "CESNET_195_113" }
-  - { ipv4: "195.178.64.0/19", comment: "CESNET_195_178" }
-  - { ipv4: "78.128.216.177/32", comment: "MetaCentrum IPv4" }
-  - { ipv6: "2001:718:ff01::/48", comment: "MetaCentrum IPv6" }
-  - { ipv6: "2001:718::/32", comment: "whole CESNET provider" }
-  - { ipv4: "78.128.246.160/32", comment: "CESNET eduVPN (1)" }
-  - { ipv4: "78.128.247.175/32", comment: "CESNET eduVPN (2)" }
-  - { ipv6: "2001:718:ff05:acb::/64", comment: "CESNET eduVPN (1) IPv6" }
-  - { ipv6: "2001:718:ff05:acc::/64", comment: "CESNET eduVPN (2) IPv6" }
